@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radio</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f3;--card:#fff;--text:#1b2329;--dim:#5b6873;--line:#ccd4da;--key:#e4e9ec;--ok:#1c7c3c;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#12171b;--card:#1c2329;--text:#e7ecef;--dim:#9aa7b1;--line:#37424b;--key:#29333b;--ok:#5fd07f;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:380px;margin:24px auto;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+h1{font-size:18px;margin:0}header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+#link{font-size:14px;color:var(--bad)}#link.on{color:var(--ok)}
+#screen{min-height:128px;padding:10px 12px;box-sizing:border-box;border:4px solid #0a0d0f;border-radius:8px;background:#fff;color:#000;font-family:Arial,sans-serif}
+#screen b{display:block;font-size:20px}#screen div{min-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#screen.off{background:#0a0d0f;color:#aab4bc;font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0;font-size:15px}dt{color:var(--dim)}dd{margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}button,input{font:inherit;color:inherit;background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;box-sizing:border-box;width:100%}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;align-items:end}label{font-size:13px;color:var(--dim)}label input{color:var(--text);font-size:16px}
+#said{min-height:22px;margin:12px 0 0;font-size:14px}[hidden]{display:none!important}
+</style></head><body><main>
+<header><h1 id="name">Radio</h1><span id="link">Connecting</span></header>
+<div id="screen" class="off"></div>
+<dl id="facts"></dl>
+<section id="control" hidden>
+<div class="row"><button data-move="zone_down">&#9660; Zone</button><button data-move="zone_up">&#9650; Zone</button><button data-move="channel_down">&#9660; Channel</button><button data-move="channel_up">&#9650; Channel</button></div>
+<form><label>Zone<input name="zone" type="number" min="1" max="1000" required></label><label>Channel<input name="channel" type="number" min="1" max="1000" required></label><button>Go</button></form>
+</section><p id="said" role="status"></p></main>
+<script>
+const $ = id => document.getElementById(id), el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+let busy = false;
+function draw(v) {
+  const r = v.radio || {}, on = v.connected, s = r.screen || {}, lines = Object.keys(s).sort((a, b) => a - b).filter(k => s[k]);
+  $('name').textContent = r.model || 'Radio'; $('link').textContent = on ? 'Connected' : 'Not connected'; $('link').className = on ? 'on' : '';
+  $('screen').className = on ? '' : 'off'; $('screen').replaceChildren(...(!on ? [el('div', v.message)] : lines.length ? lines.map(k => el(k === '3' ? 'b' : 'div', s[k])) : [el('b', 'Zone ' + r.zone), el('b', 'Channel ' + r.channel)]));
+  const c = r.call, facts = !on ? [] : [['Place', 'Zone ' + r.zone + ', channel ' + r.channel], ['Call', c ? [c.radio_id ? 'From ' + c.radio_id : 'On the air', c.talkgroup && 'talkgroup ' + c.talkgroup].filter(Boolean).join(', ') : 'None'],
+    ['Signal', r.rssi == null ? 'Not known' : r.rssi + ' dBm'], ['Battery', r.low_battery == null ? 'Not known' : r.low_battery ? 'Low' : 'OK'], ['Volume', r.volume == null ? 'Turn the knob to see it' : r.volume]];
+  $('facts').replaceChildren(...facts.flatMap(([k, t]) => [el('dt', k), el('dd', t)]));
+  $('control').hidden = !v.control; document.querySelectorAll('#control button').forEach(b => { b.disabled = !on || busy; });
+}
+async function look() { try { draw(await (await fetch('/api/state')).json()); } catch (e) { draw({ connected: false, message: 'xpr-remote is not running.' }); } setTimeout(look, 500); }
+async function change(what) { if (busy) return; busy = true; $('said').textContent = 'Asking the radio';
+  try { const j = await (await fetch('/api/change', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'xpr-remote' }, body: JSON.stringify(what) })).json(); $('said').textContent = j.message; }
+  catch (e) { $('said').textContent = 'xpr-remote is not answering.'; } busy = false; }
+document.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => change({ move: b.dataset.move })));
+document.querySelector('form').addEventListener('submit', e => { e.preventDefault(); change({ move: 'go', zone: +e.target.zone.value, channel: +e.target.channel.value }); });
+look();
+</script></body></html>
