@@ -88,8 +88,8 @@ See the [library guide](docs/LIBRARY.md) and the [examples](examples).
 
 | Radio | Firmware | Connection | Result |
 |---|---|---|---|
-| XPR 7550 | R02.40.02 | Bluetooth | Screen, calls, signal and channel |
-| XPR 7550 | R02.40.20 | Bluetooth | The same, single steps, and straight to a channel |
+| XPR 7550 | R02.40.02 | Bluetooth | Screen, calls, signal, channel and changing the channel |
+| XPR 7550 | R02.40.20 | Bluetooth | The same, and changing the zone |
 
 If you try another one, please open an issue with the model, the firmware and what happened. Leave out serial numbers, radio
 IDs and keys.

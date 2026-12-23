@@ -95,7 +95,7 @@ def run(args):
     with bluetooth.open_radio(args.radio, tell if args.command == "events" else None, **opened) as radio:
         if args.command == "status":
             radio.refresh()
-            radio.listen(1)
+            radio.listen(3)                          # the radio may still be sending its screen
             print(json.dumps(radio.state.as_dict(), indent=2) if args.json else summary(radio.state))
         elif args.command == "watch":
             watch(radio)
