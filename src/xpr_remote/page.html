@@ -28,7 +28,7 @@ function draw(v) {
   const r = v.radio || {}, on = v.connected, s = r.screen || {}, lines = Object.keys(s).sort((a, b) => a - b).filter(k => s[k]);
   $('name').textContent = r.model || 'Radio'; $('link').textContent = on ? 'Connected' : 'Not connected'; $('link').className = on ? 'on' : '';
   $('screen').className = on ? '' : 'off'; $('screen').replaceChildren(...(!on ? [el('div', v.message)] : lines.length ? lines.map(k => el(k === '3' ? 'b' : 'div', s[k])) : [el('b', 'Zone ' + r.zone), el('b', 'Channel ' + r.channel)]));
-  const c = r.call, facts = !on ? [] : [['Place', 'Zone ' + r.zone + ', channel ' + r.channel], ['Call', c ? [c.radio_id ? 'From ' + c.radio_id : 'On the air', c.talkgroup && 'talkgroup ' + c.talkgroup].filter(Boolean).join(', ') : 'None'],
+  const c = r.call, facts = !on ? [] : [['Place', 'Zone ' + r.zone + ', channel ' + r.channel], ['Call', r.transmitting ? 'Transmitting' : c ? [c.radio_id ? 'From ' + c.radio_id : 'On the air', c.talkgroup && 'talkgroup ' + c.talkgroup].filter(Boolean).join(', ') : 'None'],
     ['Signal', r.rssi == null ? 'Not known' : r.rssi + ' dBm'], ['Battery', r.low_battery == null ? 'Not known' : r.low_battery ? 'Low' : 'OK'], ['Volume', r.volume == null ? 'Turn the knob to see it' : r.volume]];
   $('facts').replaceChildren(...facts.flatMap(([k, t]) => [el('dt', k), el('dd', t)]));
   $('control').hidden = !v.control; document.querySelectorAll('#control button').forEach(b => { b.disabled = !on || busy; });

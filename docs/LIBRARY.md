@@ -38,6 +38,11 @@ saved file.
 | `step(name)` | `"channel_up"`, `"channel_down"`, `"zone_up"` or `"zone_down"`. Returns `(zone, channel)` |
 | `go_to(zone, channel)` | By number. Returns `(zone, channel)` |
 | `in_call()` | Whether a call is on |
+| `receiving()` | Whether that call is surely someone else's |
+| `transmitting()` | Whether the push-to-talk is pressed |
+
+`step` and `go_to` leave a call that is only received. While the radio transmits, or when it is not sure whose call it is, they
+raise `Declined`.
 
 **Call `listen` or `refresh` often.** Nothing runs in the background: messages wait until you take them in. A `Radio` belongs to
 one thread. `web.py` shows how to share one between several.
@@ -45,7 +50,7 @@ one thread. `web.py` shows how to share one between several.
 ## `State`
 
 `model`, `serial`, `firmware`, `zone`, `channel`, `screen` (line number: text), `call` (`{"radio_id", "talkgroup"}` or None),
-`rssi` in dBm, `low_battery`, `volume` and `backlight`. None means not known yet. Volume and backlight are known only after
+`transmitting`, `rssi` in dBm, `low_battery`, `volume` and `backlight`. None means not known yet. Volume and backlight are known only after
 they change. `as_dict()` gives it as a dictionary.
 
 On an FM channel, a call has no radio ID and no talkgroup.
@@ -58,7 +63,8 @@ On an FM channel, a call has no radio ID and no talkgroup.
 |---|---|
 | `"channel"` | `zone`, `channel` |
 | `"screen"` | `line`, `text` |
-| `"call"` | `active`, `radio_id`, `talkgroup` |
+| `"call"` | `active`, `type`, `radio_id`, `talkgroup` |
+| `"microphone"` | `on`: the push-to-talk is pressed |
 | `"volume"` | `level` |
 | `"backlight"` | `on` |
 | `None` | `xcmp`, `payload` (hex): not decoded |
@@ -73,7 +79,7 @@ All are a `RadioError`:
 |---|---|
 | `LinkError` | The Bluetooth connection could not be opened |
 | `KeyMissing` | There is no usable login key |
-| `Declined` | The radio said no: no such channel, a call is on, or a wrong key |
+| `Declined` | The radio said no: no such channel, the radio is transmitting, or a wrong key |
 | `NoAnswer` | No answer in time. The connection may be fine |
 | `ConnectionLost` | The connection is gone. Open it again |
 | `NotAllowed` | A request that this library does not send |

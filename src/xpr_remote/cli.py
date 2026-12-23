@@ -16,7 +16,7 @@ REFRESH = 10                    # seconds between questions about signal and bat
 
 def summary(state):
     """The state as lines of text."""
-    call = state.call and " ".join(filter(None, (f"from {state.call['radio_id']}" if state.call["radio_id"] else "on the air",
+    call = "transmitting" if state.transmitting else state.call and " ".join(filter(None, (f"from {state.call['radio_id']}" if state.call["radio_id"] else "on the air",
                                                  f"on talkgroup {state.call['talkgroup']}" if state.call["talkgroup"] else "")))
     rows = [("Radio", " ".join(filter(None, (state.model, state.firmware)))),
             ("Place", f"zone {state.zone}, channel {state.channel}" if state.zone is not None else None),

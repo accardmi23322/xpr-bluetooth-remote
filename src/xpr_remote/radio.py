@@ -5,7 +5,7 @@ import struct
 import time
 
 from . import protocol as x
-from .messages import decode
+from .messages import CALL_RECEIVING, CALL_TRANSMITTING, decode
 
 STEPS = {"channel_up": x.CHANNEL_UP, "channel_down": x.CHANNEL_DOWN, "zone_up": x.ZONE_UP, "zone_down": x.ZONE_DOWN}
 CALL_LIMIT = 240            # seconds: a call whose end was never heard is over by then
@@ -23,6 +23,7 @@ class State:
     channel: int = None
     screen: dict = field(default_factory=dict)      # line number: text. The radio sends a line only when it changes
     call: dict = None                               # {"radio_id", "talkgroup"} while a call is on
+    transmitting: bool = None                       # the push-to-talk is pressed
     rssi: float = None                              # dBm
     low_battery: bool = None
     volume: int = None
@@ -43,6 +44,7 @@ class Radio:
     def __init__(self, link, key, on_event=None, acknowledge=True):
         self.state, self.on_event = State(), on_event or (lambda event: None)
         self._call_at, self._missed = 0.0, 0
+        self._receiving, self._keyed_at = False, 0.0
         self.connection = x.Connection(link, key, self._heard, acknowledge)
         self.connection.login()
         for name, opcode, item in (("model", x.RADIO_STATUS, x.MODEL), ("serial", x.RADIO_STATUS, x.SERIAL),
@@ -68,6 +70,12 @@ class Radio:
         elif what == "call":
             state.call = {k: event[k] for k in ("radio_id", "talkgroup")} if event["active"] else None
             self._call_at = time.monotonic()
+            if event["type"] == CALL_RECEIVING:
+                self._receiving = True
+            elif event["type"] == CALL_TRANSMITTING or not event["active"]:
+                self._receiving = False
+        elif what == "microphone":
+            state.transmitting, self._keyed_at = event["on"], time.monotonic()
         elif what == "volume":
             state.volume = event["level"]
         elif what == "backlight":
@@ -78,6 +86,17 @@ class Radio:
         if self.state.call and time.monotonic() - self._call_at > CALL_LIMIT:
             self.state.call = None
         return self.state.call is not None
+
+    def transmitting(self):
+        """Whether the push-to-talk is pressed, as far as the radio told."""
+        if self.state.transmitting and time.monotonic() - self._keyed_at > CALL_LIMIT:
+            self.state.transmitting = None
+        return bool(self.state.transmitting)
+
+    def receiving(self):
+        """Whether the call that is on is surely someone else's. A call that was already on when the connection was made is
+        not sure: it could be our own."""
+        return self.in_call() and self._receiving and not self.transmitting()
 
     def listen(self, seconds):
         """Take in what the radio says for that long. The state is kept up to date."""
@@ -125,14 +144,23 @@ class Radio:
 
     # ---- changing the channel ------------------------------------------------------------------------------------
     def _ready(self):
-        before = self.where()
-        if self.in_call():
-            raise x.Declined("The radio is in a call. Try again when it ends.")
+        before = self.where()                        # also takes in a call or a key press of a moment ago
+        if why := self._busy():
+            raise x.Declined(why + " Try again when it ends.")
         return before
+
+    def _busy(self):
+        """Why the channel must stay as it is, or None. Leaving a call that is only received is fine."""
+        if self.transmitting():
+            return "The radio is transmitting."
+        if self.in_call() and not self.receiving():
+            return "The radio is in a call that may be its own."
+        return None
 
     def _change(self, function, arguments, before):
         """Send one change, then look where the radio is. A change whose answer is late may still have happened, so it is
         never sent again without looking first."""
+        asked = time.monotonic()
         try:
             self.connection.request(x.CHANNEL, bytes([function]) + arguments)
         except x.NoAnswer:
@@ -142,6 +170,8 @@ class Radio:
             now = self.where()
             if now != before:
                 break
+        if now != before and self._call_at < asked:  # the radio does not say that a call ended when we leave it
+            self.state.call, self._receiving = None, False
         return now
 
     def step(self, name):
@@ -169,8 +199,8 @@ class Radio:
         steps = 0
         for i, kind in ((0, "zone"), (1, "channel")):
             while here[i] != target[i]:
-                if self.in_call():
-                    raise x.Declined("A call started, so the radio stayed on zone %d, channel %d." % here)
+                if why := self._busy():
+                    raise x.Declined("%s It stayed on zone %d, channel %d." % (why, *here))
                 up = target[i] > here[i]
                 now, steps = self._change(STEPS[kind + ("_up" if up else "_down")], bytes(4), here), steps + 1
                 moved = now[i] > here[i] if up else now[i] < here[i]        # not moved, or around to the other end

@@ -33,14 +33,53 @@ def test_what_the_radio_says_is_understood_and_acknowledged():
         assert radio.state.screen == {3: "TEST CHANNEL"} and radio.state.volume == 7
         assert radio.state.call == {"radio_id": 1234567, "talkgroup": 9} and radio.in_call()
         assert heard[-1] == {"what": None, "xcmp": "B457", "payload": "0102"}
-        with pytest.raises(Declined, match="in a call"):
-            radio.step("channel_up")
-        assert fake.functions == []
+        assert radio.receiving() and not radio.transmitting()
         fake.say(call(3))
         radio.listen(0.3)
         assert radio.state.call is None
         assert radio.step("channel_up") == (1, 3)
     assert fake.acks >= 5
+
+
+KEYED, RELEASED = b"\xb4\x0e\0\1\x11\x14", b"\xb4\x0e\0\1\0\x14"
+FM = {n: b"\xb4\x1e\x06" + bytes([n, 3]) + bytes(6) for n in (1, 3, 4)}
+
+
+@pytest.mark.parametrize("on_the_air", [[call(1), call(2)], [FM[1]], [KEYED, FM[4], RELEASED, FM[3], FM[1]]])
+@pytest.mark.parametrize("direct", [True, False])
+def test_a_received_call_can_be_left(on_the_air, direct):
+    with connected(says=on_the_air, direct=direct) as (radio, _):
+        radio.listen(0.2)
+        assert radio.receiving()
+        assert radio.go_to(2, 2) == (2, 2) and radio.state.call is None and not radio.receiving()
+
+
+@pytest.mark.parametrize("on_the_air, why", [
+    ([KEYED], "transmitting"), ([KEYED, FM[4]], "transmitting"), ([FM[1], KEYED], "transmitting"),
+    ([KEYED, call(4), call(2)], "transmitting"), ([KEYED, call(4), call(2), RELEASED, call(7)], "in a call"),
+    ([call(2)], "in a call")])                                                 # the last: on before we connected
+def test_nothing_changes_while_transmitting(on_the_air, why):
+    with connected(says=on_the_air) as (radio, fake):
+        for change in (lambda: radio.step("channel_up"), lambda: radio.go_to(2, 5)):
+            with pytest.raises(Declined, match=why):
+                change()
+        assert fake.functions == [] and not radio.receiving()
+
+
+def test_a_key_press_stops_the_steps(monkeypatch):
+    with connected(direct=False) as (radio, fake):
+        real = radio._change
+
+        def change(function, arguments, before):
+            after = real(function, arguments, before)
+            if function == x.ZONE_UP:
+                fake.say(KEYED)
+                radio.listen(0.2)
+            return after
+        monkeypatch.setattr(radio, "_change", change)
+        with pytest.raises(Declined, match="transmitting. It stayed on zone 2, channel 1"):
+            radio.go_to(2, 3)
+        assert fake.functions == [x.GO_TO, x.ZONE_UP]
 
 
 def test_steps():

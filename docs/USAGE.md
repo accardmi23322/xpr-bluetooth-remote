@@ -36,7 +36,10 @@ xpr-remote go 2 5
   there and checks after each step.
 - **Zone numbers are the radio's own** and may not match the order you see. An empty zone counts too. To find a zone's number,
   select it on the radio and run `xpr-remote status`.
-- During a call nothing is changed, and it says so.
+- You can leave a call that the radio only receives. While you transmit, it refuses. A call that was already on when the
+  program connected could be your own, so it refuses that too.
+- **The radio tells about the push-to-talk only when you press or release it.** A command that connects while you already hold it
+  cannot know, so do not start one while you transmit. The web page stays connected and does notice.
 - Each command prints where the radio really is afterward.
 
 ## The web page

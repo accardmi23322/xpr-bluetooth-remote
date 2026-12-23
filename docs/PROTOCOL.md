@@ -94,7 +94,7 @@ These arrive without asking for them.
 | B407 | Speaker | | Not decoded |
 | B409 | Tone | | Not decoded |
 | B40D | Channel | Zone, channel (2 bytes each) | Confirmed |
-| B40E | Microphone | | Not decoded |
+| B40E | Microphone | See below | Tentative |
 | B410 | Battery level | | Not decoded |
 | B411 | Backlight | Second byte: 00 is off | Tentative |
 | B415 | Key | | Not decoded |
@@ -105,12 +105,26 @@ These arrive without asking for them.
 for the background or text color. Line 3 holds the channel name and line 4 the labels above the two soft keys. During a call
 the caller's ID appears on line 4. A line is sent only when it changes, so a new connection starts with an empty screen.
 
-**Calls.** Function, call type, address type, address size, the address of the radio that is talking, then the group. Call type 3
-ends a call. With address type 1, the address is the DMR ID, and the last 3 bytes of the group are the talkgroup. FM calls have no
-ID.
+**Calls.** Function, call type, address type, address size, the address of the radio that is talking, then the group. The call
+types are listed below. With address type 1, the address is the DMR ID, and the last 3 bytes of the group are the talkgroup. FM
+calls have no ID.
+
+| Call type | Seen |
+|---|---|
+| 01 | A received call starts |
+| 02 | The talker is known, received or our own |
+| 03 | The call ends |
+| 04 | Our own call starts |
+| 07, 08 | Near the end of a DMR call |
+
+**Microphone.** The third byte is `11` when the push-to-talk is pressed and `00` when it is released. The second byte was `01` on a
+DMR channel and `00` on FM. It comes about 0.1 seconds before call type 04. During 10 minutes of only receiving, with 214 call
+messages, it never came. Seen on one radio, firmware R02.40.02.
+
+When the channel is changed during a received call, the radio does not say that the call ended.
 
 ## Open questions
 
-- The fields of B402, B40E, B410, B415 and B457
+- The fields of B402, B410, B415 and B457
 - Whether function 05 also jumps to another zone. The tool tries it, and falls back to steps when it is declined
 - Which other MOTOTRBO radios offer the same connection

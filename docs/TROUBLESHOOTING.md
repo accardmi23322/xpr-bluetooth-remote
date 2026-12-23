@@ -9,7 +9,8 @@
 | The radio is connected, but does not answer | Close other programs that use the radio, such as CPS on a computer, then switch the radio off and on |
 | 192.168.11.2 is already in use | Another radio is connected. Only one can be at a time |
 | busctl or bluetoothctl is not installed | `sudo apt install -y bluez`. This needs Linux with systemd |
-| The radio is in a call | Wait until it ends. Nothing is changed during a call |
+| The radio is transmitting | Release the push-to-talk. Nothing is changed while you transmit |
+| The radio is in a call that may be its own | Wait until it ends. This also shows for a call that was on before the program connected |
 | The radio has no zone 2, channel 9 | The zone has fewer channels, or its number is another one. See [zone numbers](USAGE.md#change-the-channel) |
 
 **The screen is empty.** The radio sends a line only when it changes. Turn the channel knob once.
