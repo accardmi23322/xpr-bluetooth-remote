@@ -1,0 +1,33 @@
+# Makes the GitHub release for the version in src/xpr_remote/version.py, with its notes from CHANGELOG.md.
+# Runs only when started by hand: Actions, Release, Run workflow.
+name: Release
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ".[test]"
+      - run: python -m pytest
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/xpr_remote/version.py)
+          test -n "$version"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::Version $version is already released."
+            exit 1
+          fi
+          awk -v v="## $version" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no notes for $version."; exit 1; }
+          printf '\nIt cannot transmit or program the radio. You need your own login key, which is not included. Read docs/LOGIN-KEY.md first.\n' >> "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Version $version" --notes-file "$RUNNER_TEMP/notes.md" --latest
